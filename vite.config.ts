@@ -25,10 +25,28 @@ if (existsSync(".env.local")) {
   }
 }
 
+const isCloudflareBuild =
+  process.env["CLOUDFLARE_BUILD"] === "1" ||
+  process.env["WORKERS_CI"] === "1" ||
+  process.env["CF_PAGES"] === "1";
+
 export default defineConfig({
-  nitro: {
-    preset: "node-server",
-  },
+  nitro: isCloudflareBuild
+    ? {
+        preset: "cloudflare-module",
+        output: {
+          dir: "dist",
+          serverDir: "dist/server",
+          publicDir: "dist/client",
+        },
+        cloudflare: {
+          deployConfig: true,
+          nodeCompat: true,
+        },
+      }
+    : {
+        preset: "node-server",
+      },
   vite: {
     server: {
       host: "0.0.0.0",

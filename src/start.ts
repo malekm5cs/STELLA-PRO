@@ -29,7 +29,13 @@ const csrfMiddleware = createCsrfMiddleware({
     if (forwardedHost && origin === `https://${forwardedHost}`) return true;
     try {
       const host = new URL(origin).hostname;
-      return host.endsWith(".run.app") || host === "localhost" || host === "127.0.0.1";
+      return (
+        host.endsWith(".run.app") ||
+        host.endsWith(".workers.dev") ||
+        host.endsWith(".pages.dev") ||
+        host === "localhost" ||
+        host === "127.0.0.1"
+      );
     } catch {
       return false;
     }

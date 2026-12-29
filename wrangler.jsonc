@@ -1,8 +1,14 @@
-// Cloudflare Workers settings for deploying Stella outside Lovable.
-// `bun run cf:deploy` builds the app, merges these into dist/server/wrangler.json and uploads it.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "stella",
-  "compatibility_date": "2026-12-01",
-  "observability": { "enabled": true }
+  "main": "./dist/server/index.mjs",
+  "compatibility_date": "2025-09-02",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true
+  }
 }
