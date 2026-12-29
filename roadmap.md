@@ -1,0 +1,34 @@
+# Roadmap
+
+- [x] Stella main screen, orb states, voice and chat
+- [x] Settings panel (5 sections)
+- [x] Stella and BLAC logos in About; tab icon
+- [x] Installable app setup, title, share image
+- [x] Make Stella reply using the user's Gemini key, kept on the server (replaces waiting for a Worker URL)
+- [x] Orb rotates continuously and changes shape more, keeping its dotted structure
+- [x] Voice mode: hands-free conversation started from the orb
+- [x] Visible Voice button in the message bar; replies fall back to another Gemini model when one stalls
+- [x] Separate Chat, Voice, and Text to voice modes with animated layouts and replies
+- [x] Open in Chat by default
+- [x] Add signed-in conversation threads with dedicated pages and account database storage
+- [x] Sync account profile details and Stella preferences online
+- [x] Make the settings close control reliable
+- [x] Use a clean everyday font throughout the interface
+- [x] Redesign settings with a more polished professional finish
+- [x] Replace the first-visit tutorial with a welcome splash and a guided tour of the real screen
+- [x] Verify a signed-in conversation and saved settings across a reload (done with a temporary test user)
+- [x] Polish the chat box: options menu, Chat settings, star-dot background
+- [x] Motion across the app, redesigned Settings with section rail, quick looks and new options
+- [x] More options for Stella (role, way of speaking, explanations, creativity, emoji, pushback, about you)
+- [x] History panel: search, date sections, snippets, pin and rename
+- [x] Phone layout: bottom tab bar, Stella in the top bar, edge-to-edge chat, bottom sheets
+- [x] Web: Stella opens pasted links and shows numbered sources under replies (saved with the conversation)
+- [x] Web: free lookup of recent news and encyclopedia facts, no paid search on the Google key
+- [x] Web: lookup now searches the web, opens the best pages and answers from their text (exact results)
+- [x] Phone orb: sharp, smooth surface and star drift that no longer stutters
+- [x] Cloudflare deploy setup: Wrangler, deploy commands, images bundled, upload under the free size limit
+- [x] Greeting when Voice mode opens, with a switch in Settings
+- [x] Lean productivity: Stella creates interactive to-do lists saved in conversations
+- [ ] Later phases agreed with the user: memory across conversations, screen sharing and voice-reactive orb, side canvas for documents and code
+
+- [x] Open Stella directly without a sign-in screen, with memory-only visitor chat and protected account history

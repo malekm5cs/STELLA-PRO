@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797444917662,
+      "tag": "0000_add_message_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797446271131,
+      "tag": "0001_add_thread_title_basis",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797449652073,
+      "tag": "0002_add_thread_pin_preview_count",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797506210278,
+      "tag": "0003_add_message_sources",
+      "breakpoints": true
+    }
+  ]
+}

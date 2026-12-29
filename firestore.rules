@@ -1,0 +1,220 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------------- helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'displayName', 'preferences', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'displayName', 'avatarUrl', 'preferences', 'createdAt', 'updatedAt'])
+        && data.userId is string
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string
+        && data.displayName.size() <= 60
+        && (!('avatarUrl' in data) || data.avatarUrl == null || (data.avatarUrl is string && data.avatarUrl.size() <= 500))
+        && data.preferences is map
+        && data.preferences.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidThread(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'preview', 'pinned', 'messageCount', 'titleBasis', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'title', 'preview', 'pinned', 'messageCount', 'titleBasis', 'createdAt', 'updatedAt'])
+        && data.userId is string
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 80
+        && data.preview is string
+        && data.preview.size() <= 200
+        && data.pinned is bool
+        && data.messageCount is int
+        && data.messageCount >= 0
+        && data.messageCount <= 100000
+        && data.titleBasis is int
+        && data.titleBasis >= 0
+        && data.titleBasis <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttachmentList(items) {
+      return items is list
+        && items.size() <= 6
+        && (items.size() == 0 || (items[0] is map && items[0].keys().hasOnly(['name', 'mimeType', 'size'])));
+    }
+
+    function isValidSourceList(items) {
+      return items is list
+        && items.size() <= 10
+        && (items.size() == 0 || (items[0] is map && items[0].keys().hasOnly(['title', 'url'])));
+    }
+
+    function isValidMessage(data, userId, threadId) {
+      return data.keys().hasAll(['userId', 'threadId', 'role', 'content', 'attachments', 'sources', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'threadId', 'role', 'content', 'attachments', 'sources', 'createdAt'])
+        && data.userId is string
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.threadId is string
+        && data.threadId == threadId
+        && data.threadId.size() >= 1
+        && data.threadId.size() <= 128
+        && data.threadId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.role is string
+        && data.role in ['user', 'assistant']
+        && data.content is string
+        && data.content.size() <= 20000
+        && isValidAttachmentList(data.attachments)
+        && isValidSourceList(data.sources)
+        && data.createdAt is timestamp;
+    }
+
+    function parentThreadOwnedBy(userId, threadId) {
+      let threadPath = /databases/$(database)/documents/users/$(userId)/threads/$(threadId);
+      return exists(threadPath) && get(threadPath).data.userId == request.auth.uid;
+    }
+
+    function parentThreadExistsAfter(userId, threadId) {
+      let threadPath = /databases/$(database)/documents/users/$(userId)/threads/$(threadId);
+      return existsAfter(threadPath) && getAfter(threadPath).data.userId == request.auth.uid;
+    }
+
+    // --------------------------------------------------------- /users/{userId}
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarUrl', 'preferences', 'updatedAt']);
+
+      allow delete: if false;
+
+      // ------------------------------------------- /users/{userId}/threads/{threadId}
+      match /threads/{threadId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(threadId);
+        allow list: if isVerifiedOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(threadId)
+          && isValidThread(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(threadId)
+          && isValidThread(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && (
+            // Action: Append message activity (reorders list)
+            (incoming().updatedAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'preview', 'messageCount', 'updatedAt']))
+            ||
+            // Action: Rename or auto-title (preserves list order)
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'titleBasis'])
+            ||
+            // Action: Pin / unpin (preserves list order)
+            incoming().diff(existing()).affectedKeys().hasOnly(['pinned'])
+            ||
+            // Action: Clear conversation messages
+            (incoming().messageCount == 0
+              && incoming().titleBasis == 0
+              && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'titleBasis', 'preview', 'messageCount']))
+          );
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(threadId);
+
+        // -------------------------- /users/{userId}/threads/{threadId}/messages/{messageId}
+        match /messages/{messageId} {
+          allow get: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(threadId)
+            && isValidId(messageId)
+            && parentThreadOwnedBy(userId, threadId);
+
+          allow list: if isVerifiedOwner(userId)
+            && resource.data.userId == request.auth.uid
+            && resource.data.threadId == threadId;
+
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(threadId)
+            && isValidId(messageId)
+            && isValidMessage(incoming(), userId, threadId)
+            && incoming().createdAt == request.time
+            && parentThreadExistsAfter(userId, threadId);
+
+          allow update: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(threadId)
+            && isValidId(messageId)
+            && isValidMessage(incoming(), userId, threadId)
+            && incoming().userId == existing().userId
+            && incoming().threadId == existing().threadId
+            && incoming().role == existing().role
+            && incoming().createdAt == existing().createdAt
+            && existing().role == 'assistant'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['content'])
+            && parentThreadOwnedBy(userId, threadId);
+
+          allow delete: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(threadId)
+            && isValidId(messageId)
+            && parentThreadOwnedBy(userId, threadId);
+        }
+      }
+    }
+  }
+}

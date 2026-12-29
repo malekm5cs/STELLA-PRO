@@ -1,0 +1,1 @@
+ALTER TABLE public.messages ADD COLUMN sources jsonb NOT NULL DEFAULT '[]'::jsonb;

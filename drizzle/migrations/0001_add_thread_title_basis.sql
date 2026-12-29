@@ -1,0 +1,1 @@
+ALTER TABLE public.threads ADD COLUMN title_basis integer NOT NULL DEFAULT 0;
