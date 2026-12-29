@@ -9,7 +9,6 @@ import orbImage from "@/assets/stella-orb.jpg";
 import stellaLogo from "@/assets/stella-logo.png";
 import { Orb } from "@/components/stella/Orb";
 import {
-  AppleMark,
   ArchitecturalBackdrop,
   EASE_HEAVY,
   FacebookMark,
@@ -60,7 +59,6 @@ function AuthPage() {
     user,
     authReady,
     signInWithGoogle,
-    signInWithApple,
     signInWithGitHub,
     signInWithFacebook,
     signInWithEmail,
@@ -381,17 +379,16 @@ function AuthPage() {
           <span className="h-px flex-1 bg-white/10" />
         </motion.div>
 
-        {/* Luxury glass social provider buttons: Google, Apple, GitHub, Facebook */}
+        {/* Luxury glass social provider buttons: Google, GitHub, Facebook */}
         <motion.div
           initial={reduceMotion ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.76, delay: 0.46, ease: EASE_HEAVY }}
-          className="grid grid-cols-2 gap-2.5"
+          className="grid grid-cols-3 gap-2"
         >
           {(
             [
               { label: "Google", icon: <GoogleMark />, action: signInWithGoogle },
-              { label: "Apple", icon: <AppleMark />, action: signInWithApple },
               { label: "GitHub", icon: <GitHubMark />, action: signInWithGitHub },
               { label: "Facebook", icon: <FacebookMark />, action: signInWithFacebook },
             ] as const

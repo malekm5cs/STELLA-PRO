@@ -2,7 +2,6 @@ import {
   createUserWithEmailAndPassword,
   FacebookAuthProvider,
   GithubAuthProvider,
-  OAuthProvider,
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -24,10 +23,6 @@ import {
 
 import { getFirebaseAuth, googleProvider, testFirestoreConnection } from "./client";
 
-const appleProvider = new OAuthProvider("apple.com");
-appleProvider.addScope("email");
-appleProvider.addScope("name");
-
 const githubProvider = new GithubAuthProvider();
 githubProvider.addScope("read:user");
 githubProvider.addScope("user:email");
@@ -39,7 +34,6 @@ interface FirebaseAuthContextValue {
   user: User | null;
   authReady: boolean;
   signInWithGoogle: () => Promise<User>;
-  signInWithApple: () => Promise<User>;
   signInWithGitHub: () => Promise<User>;
   signInWithFacebook: () => Promise<User>;
   signInWithEmail: (email: string, password: string) => Promise<User>;
@@ -83,12 +77,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
 
   const signInWithGoogle = useCallback(async () => {
     const result = await signInWithPopup(getFirebaseAuth(), googleProvider);
-    setUser(result.user);
-    return result.user;
-  }, []);
-
-  const signInWithApple = useCallback(async () => {
-    const result = await signInWithPopup(getFirebaseAuth(), appleProvider);
     setUser(result.user);
     return result.user;
   }, []);
@@ -141,7 +129,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       user,
       authReady,
       signInWithGoogle,
-      signInWithApple,
       signInWithGitHub,
       signInWithFacebook,
       signInWithEmail,
@@ -153,7 +140,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       user,
       authReady,
       signInWithGoogle,
-      signInWithApple,
       signInWithGitHub,
       signInWithFacebook,
       signInWithEmail,
