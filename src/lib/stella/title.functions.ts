@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { getServerEnv } from "./env.server";
 import { generateThreadTitle } from "./title.server";
 
 const titleRequestSchema = z.object({
@@ -24,6 +25,6 @@ export const generateTitle = createServerFn({ method: "POST" })
       content: m.content,
       ...(m.files !== undefined ? { files: m.files } : {}),
     }));
-    const title = await generateThreadTitle(messages, process.env["GEMINI_API_KEY"]);
+    const title = await generateThreadTitle(messages, getServerEnv("GEMINI_API_KEY"));
     return { title };
   });

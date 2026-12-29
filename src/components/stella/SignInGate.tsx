@@ -66,14 +66,24 @@ export function saveGuestChatCount(count: number): void {
 export function authErrorMessage(err: unknown, providerLabel: string): string {
   const code =
     err && typeof err === "object" && "code" in err ? String((err as { code: unknown }).code) : "";
+  const host = typeof window !== "undefined" ? window.location.hostname : "this domain";
   switch (code) {
     case "auth/popup-closed-by-user":
     case "auth/cancelled-popup-request":
       return "Sign-in window was closed before finishing.";
     case "auth/popup-blocked":
       return "Popup blocked — allow popups for this site and try again.";
+    case "auth/unauthorized-domain":
+      return `Domain "${host}" isn't authorized yet. Add it in Firebase Console → Authentication → Settings → Authorized domains.`;
     case "auth/operation-not-allowed":
+    case "auth/admin-restricted-operation":
       return `${providerLabel} sign-in isn't enabled yet in Firebase Console.`;
+    case "auth/configuration-not-found":
+      return "Firebase Authentication isn't configured for this project yet.";
+    case "auth/network-request-failed":
+      return "Network error contacting Firebase Auth. Check your connection and try again.";
+    case "auth/web-storage-unsupported":
+      return "Browser storage is blocked. Enable cookies/storage and try again.";
     case "auth/account-exists-with-different-credential":
       return "An account already exists with that email using a different sign-in method.";
     case "auth/invalid-credential":
@@ -89,7 +99,9 @@ export function authErrorMessage(err: unknown, providerLabel: string): string {
     case "auth/too-many-requests":
       return "Too many attempts. Please wait a moment and try again.";
     default:
-      return `Couldn't sign in with ${providerLabel} right now. Please try again.`;
+      return code
+        ? `Couldn't sign in with ${providerLabel} (${code}). Please try again.`
+        : `Couldn't sign in with ${providerLabel} right now. Please try again.`;
   }
 }
 

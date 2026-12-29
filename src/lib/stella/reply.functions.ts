@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { MAX_ATTACHMENTS, REQUEST_DATA_BUDGET, SENT_MIME_TYPES } from "./attachments";
+import { getServerEnv } from "./env.server";
 import { generateStellaReply } from "./reply.server";
 
 // Limits keep a public, sign-in-free endpoint from being used for oversized requests.
@@ -64,7 +65,7 @@ export const generateReply = createServerFn({ method: "POST" })
     generateStellaReply(
       data.messages,
       data.profile,
-      process.env["GEMINI_API_KEY"],
+      getServerEnv("GEMINI_API_KEY"),
       data.vision === true,
     ),
   );

@@ -55,13 +55,30 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
-    void testFirestoreConnection();
-    const auth = getFirebaseAuth();
-    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser);
+    let unsubscribe: (() => void) | undefined;
+    try {
+      const auth = getFirebaseAuth();
+      unsubscribe = onAuthStateChanged(
+        auth,
+        (nextUser) => {
+          setUser(nextUser);
+          setAuthReady(true);
+        },
+        (err) => {
+          console.error("Firebase Auth state error:", err);
+          setAuthReady(true);
+        },
+      );
+    } catch (err) {
+      console.error("Firebase Auth failed to initialize:", err);
       setAuthReady(true);
+    }
+    void testFirestoreConnection().catch(() => {
+      /* handled in client helper */
     });
-    return unsubscribe;
+    return () => {
+      unsubscribe?.();
+    };
   }, []);
 
   const signInWithGoogle = useCallback(async () => {
