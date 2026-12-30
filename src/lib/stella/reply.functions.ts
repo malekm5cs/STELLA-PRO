@@ -56,6 +56,7 @@ const requestSchema = z.object({
     webSearch: z.boolean().default(false),
   }),
   vision: z.literal(true).optional(),
+  workspaceContext: z.string().max(12_000).optional(),
 });
 
 /** Stella's built-in AI service: the Gemini key stays on the server. */
@@ -67,5 +68,6 @@ export const generateReply = createServerFn({ method: "POST" })
       data.profile,
       getServerEnv("GEMINI_API_KEY"),
       data.vision === true,
+      data.workspaceContext,
     ),
   );

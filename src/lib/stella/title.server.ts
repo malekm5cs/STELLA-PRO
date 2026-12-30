@@ -1,11 +1,14 @@
 import { cleanTitle, titleTranscript, type TitleMessage } from "./title";
 
-// Fastest model first. It occasionally stalls, so it gets a second try before
-// the slower backup; a heading is not urgent, so these run one after another.
-const MODELS: readonly { id: string; timeoutMs: number; thinkingBudget?: number }[] = [
-  { id: "gemini-flash-lite-latest", timeoutMs: 6_000 },
-  { id: "gemini-flash-lite-latest", timeoutMs: 6_000 },
-  { id: "gemini-3.5-flash", timeoutMs: 8_000, thinkingBudget: 0 },
+// Smart and fast: gemini-helium at minimal effort produces sharper, more
+// specific headings in under a second, with gemini-3.5-flash-lite as fallback.
+const MODELS: readonly {
+  id: string;
+  timeoutMs: number;
+  thinkingLevel: "minimal" | "low";
+}[] = [
+  { id: "gemini-helium", timeoutMs: 8_000, thinkingLevel: "minimal" },
+  { id: "gemini-3.5-flash-lite", timeoutMs: 6_000, thinkingLevel: "minimal" },
 ];
 
 const INSTRUCTION = [
@@ -36,11 +39,8 @@ export async function generateThreadTitle(
             systemInstruction: { parts: [{ text: INSTRUCTION }] },
             contents: [{ role: "user", parts: [{ text: `Conversation:\n${transcript}` }] }],
             generationConfig: {
-              temperature: 0.3,
-              maxOutputTokens: 60,
-              ...(model.thinkingBudget === undefined
-                ? {}
-                : { thinkingConfig: { thinkingBudget: model.thinkingBudget } }),
+              maxOutputTokens: 120,
+              thinkingConfig: { thinkingLevel: model.thinkingLevel },
             },
           }),
           signal: AbortSignal.timeout(model.timeoutMs),

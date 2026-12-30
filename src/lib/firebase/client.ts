@@ -35,8 +35,22 @@ let cachedAuth: Auth | undefined;
 let cachedDb: Firestore | undefined;
 let connectionTested = false;
 
+export const WORKSPACE_SCOPES = [
+  "https://www.googleapis.com/auth/gmail.readonly",
+  "https://www.googleapis.com/auth/gmail.send",
+  "https://www.googleapis.com/auth/calendar.events",
+  "https://www.googleapis.com/auth/drive.readonly",
+  "https://www.googleapis.com/auth/tasks",
+] as const;
+
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
+
+export const workspaceProvider = new GoogleAuthProvider();
+for (const scope of WORKSPACE_SCOPES) {
+  workspaceProvider.addScope(scope);
+}
+workspaceProvider.setCustomParameters({ prompt: "consent select_account" });
 
 export function getFirebaseApp(): FirebaseApp {
   if (!cachedApp) {

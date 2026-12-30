@@ -17,6 +17,8 @@ export type StellaRequest = {
   profile: Profile;
   /** Present only for Vision mode, where the newest image is the live camera view. */
   vision?: true;
+  /** Ephemeral live context fetched from connected Google Workspace apps for this turn only. */
+  workspaceContext?: string;
 };
 
 /** What Stella answered, with the web pages she used (often none). */
@@ -34,6 +36,7 @@ export function buildRequest(
   messages: ChatMessage[],
   profile: Profile,
   vision = false,
+  workspaceContext = "",
 ): StellaRequest {
   const recent = messages.slice(-MAX_CONTEXT_MESSAGES);
   let budget = REQUEST_DATA_BUDGET;
@@ -47,6 +50,7 @@ export function buildRequest(
     }
     if (kept.length > 0) files.set(i, kept);
   }
+  const trimmedContext = workspaceContext.trim().slice(0, 12_000);
   return {
     messages: recent.map(({ role, content }, i) => {
       const attachments = files.get(i);
@@ -54,6 +58,7 @@ export function buildRequest(
     }),
     profile,
     ...(vision ? { vision: true as const } : {}),
+    ...(trimmedContext ? { workspaceContext: trimmedContext } : {}),
   };
 }
 
@@ -74,13 +79,14 @@ export async function askStella(
   profile: Profile,
   signal?: AbortSignal,
   vision = false,
+  workspaceContext = "",
 ): Promise<StellaReply> {
   const url = getApiUrl();
   if (!url) {
     let result: Awaited<ReturnType<typeof generateReply>>;
     try {
       result = await generateReply({
-        data: buildRequest(messages, profile, vision),
+        data: buildRequest(messages, profile, vision, workspaceContext),
         ...(signal ? { signal } : {}),
       });
     } catch (error) {
@@ -96,7 +102,7 @@ export async function askStella(
     response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(buildRequest(messages, profile, vision)),
+      body: JSON.stringify(buildRequest(messages, profile, vision, workspaceContext)),
       ...(signal ? { signal } : {}),
     });
   } catch (error) {

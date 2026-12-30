@@ -3,10 +3,10 @@
   "appId": "1:225164161189:web:c6a82a52664cedbc52dd4c",
   "apiKey": "AIzaSyANq9YSIzWfL0EldYIWB4YFILRo0oAdAmI",
   "authDomain": "glassy-practice-xc43l.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-stellaorbitchate-130078cf-505a-4d66-98d2-5c7dc4893301",
   "storageBucket": "glassy-practice-xc43l.firebasestorage.app",
   "messagingSenderId": "225164161189",
   "measurementId": "",
   "oAuthClientId": "225164161189-g9fjre9037e5jg8dvv47rf2o9pol4trr.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "recaptchaSiteKey": "",
+  "firestoreDatabaseId": "ai-studio-stellaorbitchate-130078cf-505a-4d66-98d2-5c7dc4893301"
 }

@@ -1,4 +1,4 @@
-import { ArrowUp, Mic, Settings as SettingsIcon } from "lucide-react";
+import { ArrowUp, Mic, Plug, Settings as SettingsIcon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -88,8 +88,16 @@ import {
   loadGuestChatCount,
   saveGuestChatCount,
 } from "./SignInGate";
+import {
+  DEFAULT_ENABLED_CONNECTORS,
+  gatherWorkspaceContext,
+  loadEnabledConnectors,
+  saveEnabledConnectors,
+  type ConnectorId,
+  type EnabledConnectors,
+} from "@/lib/stella/workspace";
 import { playCue } from "@/lib/stella/sounds";
-import { SettingsPanel } from "./SettingsPanel";
+import { SettingsPanel, type SettingsTabId } from "./SettingsPanel";
 import { VisionControls, VisionView, useCamera } from "./Vision";
 
 type Display = {
@@ -193,6 +201,12 @@ export function Stella({ thread, threads, account, guest = false }: StellaProps)
   const [attachBusy, setAttachBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTabId | undefined>(undefined);
+  const [enabledConnectors, setEnabledConnectors] = useState<EnabledConnectors>(() =>
+    guest ? DEFAULT_ENABLED_CONNECTORS : loadEnabledConnectors(),
+  );
+  const enabledConnectorsRef = useRef(enabledConnectors);
+  enabledConnectorsRef.current = enabledConnectors;
   const [historyOpen, setHistoryOpen] = useState(false);
   const [guestChats, setGuestChats] = useState(() => (guest ? loadGuestChatCount() : 0));
   const guestChatsRef = useRef(guestChats);
@@ -203,7 +217,14 @@ export function Stella({ thread, threads, account, guest = false }: StellaProps)
   const gateTimerRef = useRef<number | null>(null);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { user: firebaseUser, signOut: firebaseSignOut } = useFirebaseAuth();
+  const {
+    user: firebaseUser,
+    workspaceToken,
+    clearWorkspaceToken,
+    signOut: firebaseSignOut,
+  } = useFirebaseAuth();
+  const workspaceTokenRef = useRef(workspaceToken);
+  workspaceTokenRef.current = workspaceToken;
   const generateTitleFn = useServerFn(generateTitle);
   const voices = useVoices();
   const mode = settings.interactionMode;
@@ -315,10 +336,13 @@ export function Stella({ thread, threads, account, guest = false }: StellaProps)
     };
   }, [settings.reduceMotion]);
 
-  const completeTutorial = useCallback(() => {
-    setTutorialOpen(false);
-    update({ tutorialCompleted: true });
-  }, [update]);
+  const completeTutorial = useCallback(
+    (patch?: Partial<Settings>) => {
+      setTutorialOpen(false);
+      update({ ...patch, tutorialCompleted: true });
+    },
+    [update],
+  );
 
   // ------------------------------------------------------------ live captions
   const clearFadeTimer = () => {
@@ -606,11 +630,27 @@ export function Stella({ thread, threads, account, guest = false }: StellaProps)
           );
         }
 
+        let workspaceContext = "";
+        if (!auto && !vision && workspaceTokenRef.current) {
+          const gathered = await gatherWorkspaceContext(
+            workspaceTokenRef.current,
+            enabledConnectorsRef.current,
+            text,
+          );
+          if (gathered.expired) {
+            clearWorkspaceToken();
+            toast.info("Google Workspace session expired. Reconnect in Settings > Apps.");
+          } else {
+            workspaceContext = gathered.context;
+          }
+        }
+
         const { reply, sources } = await askStella(
           history,
           toProfile(settingsRef.current),
           controller.signal,
           vision,
+          workspaceContext,
         );
         if (runRef.current !== run) return;
         if (vision && !auto) {
@@ -677,6 +717,7 @@ export function Stella({ thread, threads, account, guest = false }: StellaProps)
       }
     },
     [
+      clearWorkspaceToken,
       firebaseUser?.uid,
       guest,
       fadeText,
@@ -1423,11 +1464,35 @@ export function Stella({ thread, threads, account, guest = false }: StellaProps)
         </div>
       ) : null}
 
+      {!guest ? (
+        <button
+          type="button"
+          aria-label="Open app connectors"
+          title="Google Workspace connectors"
+          onClick={() => {
+            setSettingsTab("apps");
+            setSettingsOpen(true);
+          }}
+          className="stella-enter-up absolute right-[max(3.5rem,calc(env(safe-area-inset-right)+2.75rem))] top-[max(1rem,env(safe-area-inset-top))] z-30 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <Plug className="size-[17px]" aria-hidden />
+          {workspaceToken ? (
+            <span
+              aria-hidden
+              className="absolute right-1.5 top-1.5 size-2 rounded-full bg-orb ring-2 ring-background"
+            />
+          ) : null}
+        </button>
+      ) : null}
+
       <button
         type="button"
         aria-label="Open settings"
         data-tour="settings"
-        onClick={() => setSettingsOpen(true)}
+        onClick={() => {
+          setSettingsTab(undefined);
+          setSettingsOpen(true);
+        }}
         data-open={settingsOpen}
         className="stella-gear stella-enter-up absolute right-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,env(safe-area-inset-top))] z-30 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
       >
@@ -1454,7 +1519,26 @@ export function Stella({ thread, threads, account, guest = false }: StellaProps)
 
       <SettingsPanel
         open={settingsOpen}
-        onOpenChange={setSettingsOpen}
+        onOpenChange={(nextOpen) => {
+          setSettingsOpen(nextOpen);
+          if (!nextOpen) setSettingsTab(undefined);
+        }}
+        initialTab={settingsTab}
+        enabledConnectors={enabledConnectors}
+        onToggleConnector={(id: ConnectorId, next: boolean) => {
+          setEnabledConnectors((prev) => {
+            const updated = { ...prev, [id]: next };
+            saveEnabledConnectors(updated);
+            return updated;
+          });
+        }}
+        onAskAboutContent={(prompt) => {
+          setSettingsOpen(false);
+          setSettingsTab(undefined);
+          changeMode("chat");
+          setInput(prompt.slice(0, 6000));
+          window.setTimeout(() => inputRef.current?.focus(), 120);
+        }}
         settings={settings}
         update={update}
         voices={voices}
@@ -1479,7 +1563,13 @@ export function Stella({ thread, threads, account, guest = false }: StellaProps)
         }}
       />
       <DropOverlay active={dragging} />
-      <OnboardingTutorial open={tutorialOpen} onComplete={completeTutorial} />
+      <OnboardingTutorial
+        open={tutorialOpen}
+        initialSettings={settings}
+        reduceMotion={settings.reduceMotion}
+        onSaveProfile={update}
+        onComplete={completeTutorial}
+      />
       {guest ? (
         <SignInGate
           open={signInGateOpen}

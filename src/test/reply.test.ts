@@ -31,19 +31,40 @@ afterEach(() => {
 });
 
 describe("generateStellaReply speed", () => {
-  it("asks the fastest model first", async () => {
+  it("asks the smartest free-tier model with high thinking first", async () => {
     const urls: string[] = [];
-    vi.stubGlobal("fetch", (url: string) => {
+    const bodies: { generationConfig?: Record<string, unknown> }[] = [];
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
       urls.push(url);
+      bodies.push(JSON.parse(String(init.body)) as { generationConfig?: Record<string, unknown> });
       return Promise.resolve(ok("Hello"));
     });
     const result = await generateStellaReply([{ role: "user", content: "Hi" }], profile, "key");
     expect(result).toEqual({ reply: "Hello", sources: [] });
     expect(urls).toHaveLength(1);
-    expect(urls[0]).toContain("gemini-flash-lite-latest");
+    expect(urls[0]).toContain("gemini-helium");
+    expect(bodies[0]?.generationConfig?.["thinkingConfig"]).toEqual({ thinkingLevel: "high" });
+    expect(bodies[0]?.generationConfig?.["temperature"]).toBeUndefined();
+    expect(bodies[0]?.generationConfig?.["maxOutputTokens"]).toBe(4096);
   });
 
-  it("starts a backup model after two seconds instead of waiting for a silent one", async () => {
+  it("uses lower thinking effort for instant vision replies", async () => {
+    const bodies: { generationConfig?: Record<string, unknown> }[] = [];
+    vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)) as { generationConfig?: Record<string, unknown> });
+      return Promise.resolve(ok("I see a desk."));
+    });
+    const result = await generateStellaReply(
+      [{ role: "user", content: "What do you see?" }],
+      profile,
+      "key",
+      true,
+    );
+    expect(result).toEqual({ reply: "I see a desk.", sources: [] });
+    expect(bodies[0]?.generationConfig?.["thinkingConfig"]).toEqual({ thinkingLevel: "low" });
+  });
+
+  it("starts a backup model after five seconds instead of waiting for a silent one", async () => {
     vi.useFakeTimers();
     let calls = 0;
     vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
@@ -57,7 +78,7 @@ describe("generateStellaReply speed", () => {
       return Promise.resolve(ok("From the backup"));
     });
     const pending = generateStellaReply([{ role: "user", content: "Hi" }], profile, "key");
-    await vi.advanceTimersByTimeAsync(1_900);
+    await vi.advanceTimersByTimeAsync(4_900);
     expect(calls).toBe(1);
     await vi.advanceTimersByTimeAsync(200);
     await expect(pending).resolves.toEqual({ reply: "From the backup", sources: [] });

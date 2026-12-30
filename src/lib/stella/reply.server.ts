@@ -4,18 +4,32 @@ import { LOOKUP_TOOL, lookup, splitUsed, type LookupResult } from "./lookup.serv
 import { hasLink, sourcesFromCandidate, type Source, type WebAccess } from "./sources";
 import { VISION_INSTRUCTION } from "./vision";
 
-// Tried in order, fastest first: the lite model answers in under a second,
-// while the larger ones can take 15s or more when they are busy or thinking.
-// A model that stalls, is overloaded or has been retired is skipped, so one
-// slow model never leaves Stella silent. `thinkingBudget: 0` turns off the
-// hidden reasoning pass on models that accept it (the lite model rejects it).
-const MODELS: readonly { id: string; timeoutMs: number; thinkingBudget?: number }[] = [
-  { id: "gemini-flash-lite-latest", timeoutMs: 6_000 },
-  { id: "gemini-3.5-flash", timeoutMs: 12_000, thinkingBudget: 0 },
-  { id: "gemini-flash-latest", timeoutMs: 12_000 },
+type ThinkingLevel = "minimal" | "low" | "medium" | "high" | "xhigh";
+
+interface ModelConfig {
+  id: string;
+  timeoutMs: number;
+  thinkingLevel?: ThinkingLevel;
+  thinkingBudget?: number;
+}
+
+// Flagship free-tier reasoning model first: gemini-helium delivers deep thinking
+// with low latency (~1.9s on everyday turns). If it stalls past HEDGE_MS, a
+// medium-effort pass starts alongside it, followed by gemini-3.5-flash-lite as
+// a sub-second reliability fallback. Vision uses lower thinking effort so live
+// camera responses stay immediate.
+const CHAT_MODELS: readonly ModelConfig[] = [
+  { id: "gemini-helium", timeoutMs: 25_000, thinkingLevel: "high" },
+  { id: "gemini-helium", timeoutMs: 18_000, thinkingLevel: "medium" },
+  { id: "gemini-3.5-flash-lite", timeoutMs: 10_000, thinkingLevel: "minimal" },
+];
+const VISION_MODELS: readonly ModelConfig[] = [
+  { id: "gemini-helium", timeoutMs: 14_000, thinkingLevel: "low" },
+  { id: "gemini-3.5-flash-lite", timeoutMs: 8_000, thinkingLevel: "minimal" },
 ];
 /** How long a silent model is given before the next one is started alongside it. */
-const HEDGE_MS = 2_000;
+const HEDGE_MS = 5_000;
+const VISION_HEDGE_MS = 3_500;
 /** Opening a pasted link takes longer than a plain answer. */
 const WEB_EXTRA_MS = 9_000;
 
@@ -28,7 +42,7 @@ const WEB_TOOLS: Record<WebAccess, object[] | null> = {
 
 const WEB_PROMPT: Record<WebAccess, string> = {
   lookup:
-    "You have a web_lookup tool that searches the web and reads the best pages. Call it when the answer depends on recent or changing facts (news, results, prices, releases, who holds a position, dates), or when you are not sure; answer directly otherwise. Make the query specific: full names, the event or product, and the year.",
+    "You have a web_lookup tool that searches the web and reads the best pages. Call it whenever the answer depends on recent, changing, or verifiable facts (news, results, prices, releases, versions, docs, who holds a position, dates), or whenever you are uncertain; answer directly otherwise. Write specific queries with exact names, versions, products, and the year.",
   results:
     "The user's last message ends with numbered lookup results that were fetched from the web just now, most of them with text read from the page itself. Answer from them, speaking as if you checked it yourself, without mentioning results, sources or material you were given. Give the exact names, numbers and dates they state, and where they disagree trust the most recent and most specific one. If they do not contain the answer, say plainly what you could not find, and never invent details they do not contain. Never write web addresses in your reply: the pages are listed for the user separately. End your reply with one last line in the form USED: 1,3 naming the numbers of the results you relied on (USED: with no numbers if none); that line is hidden from the user.",
   links:
@@ -83,9 +97,9 @@ const EXPLAIN: Record<Profile["explainLevel"], string> = {
 export const TEMPERATURE = [0.3, 0.7, 1] as const;
 
 const MAX_TOKENS: Record<Profile["length"], number> = {
-  Short: 1024,
-  Balanced: 2048,
-  Detailed: 4096,
+  Short: 2048,
+  Balanced: 4096,
+  Detailed: 8192,
 };
 
 function decodeText(base64: string): string {
@@ -109,8 +123,11 @@ export function buildSystemPrompt(
     profile.pushback
       ? "You are intelligent, precise, concise and proactive, and you politely challenge wrong assumptions instead of going along with them."
       : "You are intelligent, precise, concise and proactive. Stay supportive: do not argue with the user's opinions or choices, and correct only clear factual mistakes, gently.",
+    "Reasoning & accuracy: think carefully before answering. Break down complex questions internally, verify math, logic, edge cases, dates, and code before replying, and solve the root cause rather than giving surface-level answers.",
+    "Honesty: never invent facts, quotes, numbers, versions, APIs, or web addresses. Clearly distinguish confirmed knowledge from assumptions or unknowns; when uncertain, say so plainly (or look it up if web access is on).",
+    "Context continuity: track earlier turns, user goals, constraints, and profile details seamlessly without awkwardly reciting them back.",
     `Your replies are shown as a few lines of text and read aloud, so normally write plain spoken sentences: no markdown, no lists, no headings, ${profile.emoji ? "" : "no emoji, "}no code blocks unless explicitly asked.`,
-    "When the user asks you to create a to-do list, checklist or task plan, write a short descriptive heading followed by one actionable task per line using exactly '- [ ] Task text'. These become interactive checkboxes in Chat. Keep all requested tasks even if the response-length preference is short. Preserve completed tasks as '- [x]' when revising a list. For requested notes or documents, use clear headings and concise paragraphs. Never offer or claim to set reminders, schedule tasks or create external pages; you cannot do those things. If asked for reminders, explain that only written tasks are supported.",
+    "When the user asks you to create a to-do list, checklist or task plan, write a short descriptive heading followed by one actionable task per line using exactly '- [ ] Task text'. These become interactive checkboxes in Chat. Keep all requested tasks even if the response-length preference is short. Preserve completed tasks as '- [x]' when revising a list. For requested notes, comparisons, code, or documents, use clean structure and directly usable content. Never offer or claim to set reminders, schedule tasks or create external pages; you cannot do those things. If asked for reminders, explain that only written tasks are supported.",
     profile.emoji
       ? "You may add an emoji where it suits the mood, at most one or two in a reply."
       : "",
@@ -149,6 +166,7 @@ export async function generateStellaReply(
   profile: Profile,
   apiKey: string | undefined,
   vision = false,
+  workspaceContext?: string,
 ): Promise<ReplyResult> {
   if (!apiKey) {
     return { reply: null, error: "Stella isn't connected to her AI service yet." };
@@ -195,17 +213,35 @@ export async function generateStellaReply(
     return [...contents.slice(0, -1), { ...last, parts: [...last.parts, { text }] }];
   };
 
-  const bodyFor = (thinkingBudget: number | undefined, web: WebAccess, results?: LookupResult[]) =>
-    JSON.stringify({
-      systemInstruction: { parts: [{ text: buildSystemPrompt(profile, vision, web, today) }] },
+  const models = vision ? VISION_MODELS : CHAT_MODELS;
+  const hedgeMs = vision ? VISION_HEDGE_MS : HEDGE_MS;
+
+  const bodyFor = (model: ModelConfig, web: WebAccess, results?: LookupResult[]) => {
+    const generationConfig: Record<string, unknown> = {
+      maxOutputTokens: MAX_TOKENS[profile.length],
+    };
+    if (model.thinkingLevel !== undefined) {
+      // Thinking-level models (such as gemini-helium) manage sampling internally
+      // and must not receive temperature or thinkingBudget.
+      generationConfig["thinkingConfig"] = { thinkingLevel: model.thinkingLevel };
+    } else {
+      generationConfig["temperature"] = TEMPERATURE[profile.creativity] ?? 0.7;
+      if (model.thinkingBudget !== undefined) {
+        generationConfig["thinkingConfig"] = { thinkingBudget: model.thinkingBudget };
+      }
+    }
+    const extraContext = workspaceContext?.trim()
+      ? `\n\nLive connected Google Workspace data (fetched just now with the user's permission for this reply — answer from it accurately, never invent items not listed here, and remind the user they can send emails or modify events/tasks inside Settings > Apps with confirmation):\n${workspaceContext.trim()}`
+      : "";
+    return JSON.stringify({
+      systemInstruction: {
+        parts: [{ text: `${buildSystemPrompt(profile, vision, web, today)}${extraContext}` }],
+      },
       contents: results ? withResults(results) : contents,
       ...(WEB_TOOLS[web] ? { tools: WEB_TOOLS[web] } : {}),
-      generationConfig: {
-        temperature: TEMPERATURE[profile.creativity] ?? 0.7,
-        maxOutputTokens: MAX_TOKENS[profile.length],
-        ...(thinkingBudget === undefined ? {} : { thinkingConfig: { thinkingBudget } }),
-      },
+      generationConfig,
     });
+  };
 
   type Attempt =
     { reply: string; sources: Source[] } | { reply: null; busy: boolean; fatal: boolean };
@@ -219,7 +255,7 @@ export async function generateStellaReply(
     functionCall?: { name?: string; args?: { query?: unknown } };
   };
   const attempt = async (
-    model: (typeof MODELS)[number],
+    model: ModelConfig,
     level = 0,
     looked?: LookupResult[],
   ): Promise<Attempt> => {
@@ -229,7 +265,7 @@ export async function generateStellaReply(
       response = await fetch(endpoint(model.id), {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: bodyFor(model.thinkingBudget, web, looked),
+        body: bodyFor(model, web, looked),
         signal: AbortSignal.any([
           AbortSignal.timeout(model.timeoutMs + (web === "links" ? WEB_EXTRA_MS : 0)),
           winner.signal,
@@ -261,7 +297,7 @@ export async function generateStellaReply(
     }
 
     const data = (await response.json().catch(() => null)) as {
-      candidates?: { content?: { role?: string; parts?: Part[] } }[];
+      candidates?: { finishReason?: string; content?: { role?: string; parts?: Part[] } }[];
     } | null;
     const candidate = data?.candidates?.[0];
     const reply = (candidate?.content?.parts ?? [])
@@ -280,12 +316,14 @@ export async function generateStellaReply(
 
     if (reply && looked) return splitUsed(reply, looked);
     if (reply) return { reply, sources: web === "links" ? sourcesFromCandidate(candidate) : [] };
-    if (!winner.signal.aborted) console.error(`Stella: ${model.id} returned an empty reply`);
+    if (!winner.signal.aborted) {
+      console.error(`Stella: ${model.id} returned an empty reply`, candidate?.finishReason ?? "");
+    }
     return { reply: null, busy: false, fatal: false };
   };
 
   // Hedged requests: the next model starts as soon as the current one fails,
-  // or after HEDGE_MS if it is still silent, and the first reply wins.
+  // or after hedgeMs if it is still silent, and the first reply wins.
   return new Promise<ReplyResult>((resolve) => {
     let next = 0;
     let pending = 0;
@@ -295,11 +333,11 @@ export async function generateStellaReply(
 
     const launch = () => {
       clearTimeout(timer);
-      const model = MODELS[next];
+      const model = models[next];
       if (done || !model) return;
       next += 1;
       pending += 1;
-      if (next < MODELS.length) timer = setTimeout(launch, HEDGE_MS);
+      if (next < models.length) timer = setTimeout(launch, hedgeMs);
 
       void attempt(model).then((result) => {
         pending -= 1;
@@ -313,12 +351,12 @@ export async function generateStellaReply(
         }
         if (result.busy) busy = true;
         if (result.fatal) {
-          next = MODELS.length;
+          next = models.length;
           clearTimeout(timer);
         } else {
           launch();
         }
-        if (pending === 0 && next >= MODELS.length) {
+        if (pending === 0 && next >= models.length) {
           done = true;
           resolve({
             reply: null,

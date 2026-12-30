@@ -17,6 +17,7 @@ import {
   LogOut,
   MessageCircle,
   Palette,
+  Plug,
   RotateCcw,
   Sparkles,
   UserRound,
@@ -66,7 +67,9 @@ import {
 } from "@/lib/stella/settings";
 import { voicesForLanguage } from "@/lib/stella/speech";
 import { VISION_INTERVALS } from "@/lib/stella/vision";
+import type { ConnectorId, EnabledConnectors } from "@/lib/stella/workspace";
 import { cn } from "@/lib/utils";
+import { ConnectorsTab } from "./ConnectorsTab";
 
 export const APP_VERSION = "1.1.0";
 
@@ -85,6 +88,10 @@ type Props = {
   onResetSettings: () => void;
   onReplayTour: () => void;
   onSignOut: () => void;
+  initialTab?: SettingsTabId | undefined;
+  enabledConnectors: EnabledConnectors;
+  onToggleConnector: (id: ConnectorId, next: boolean) => void;
+  onAskAboutContent?: (prompt: string) => void;
 };
 
 const TABS = [
@@ -93,11 +100,13 @@ const TABS = [
   { id: "chat", label: "Chat", icon: MessageCircle },
   { id: "voice", label: "Voice", icon: AudioLines },
   { id: "vision", label: "Vision", icon: Eye },
+  { id: "apps", label: "Apps", icon: Plug },
   { id: "account", label: "Account", icon: UserRound },
   { id: "about", label: "About", icon: Info },
 ] as const satisfies readonly { id: string; label: string; icon: LucideIcon }[];
 
-type TabId = (typeof TABS)[number]["id"];
+export type SettingsTabId = (typeof TABS)[number]["id"];
+type TabId = SettingsTabId;
 
 const TAB_TITLES: Record<TabId, { title: string; text: string }> = {
   look: { title: "Look and feel", text: "Colour, size and movement of Stella and her space." },
@@ -105,6 +114,7 @@ const TAB_TITLES: Record<TabId, { title: string; text: string }> = {
   chat: { title: "Chat", text: "How the written conversation reads and behaves." },
   voice: { title: "Voice and audio", text: "How Stella sounds and how she listens." },
   vision: { title: "Vision", text: "How Stella behaves when she looks through the camera." },
+  apps: { title: "App connectors", text: "Connect Gmail, Calendar, Drive, and Google Tasks." },
   account: { title: "Account and data", text: "Your account, your conversation and resets." },
   about: { title: "About Stella", text: "Shortcuts, tips and who made her." },
 };
@@ -291,8 +301,15 @@ export function SettingsPanel({
   onResetSettings,
   onReplayTour,
   onSignOut,
+  initialTab,
+  enabledConnectors,
+  onToggleConnector,
+  onAskAboutContent,
 }: Props) {
-  const [tab, setTab] = useState<TabId>("look");
+  const [tab, setTab] = useState<TabId>(initialTab ?? "look");
+  useEffect(() => {
+    if (open && initialTab) setTab(initialTab);
+  }, [open, initialTab]);
   const railRef = useRef<HTMLDivElement | null>(null);
   const [marker, setMarker] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const languageVoices = voicesForLanguage(voices, s.language);
@@ -891,6 +908,14 @@ export function SettingsPanel({
                     </ul>
                   </Group>
                 </>
+              ) : null}
+
+              {tab === "apps" ? (
+                <ConnectorsTab
+                  enabled={enabledConnectors}
+                  onToggleConnector={onToggleConnector}
+                  {...(onAskAboutContent ? { onAskAboutContent } : {})}
+                />
               ) : null}
 
               {tab === "account" ? (
