@@ -15,6 +15,7 @@ import {
   Trash2,
   Unplug,
 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 
 import {
@@ -53,6 +54,7 @@ import {
   type TaskSummary,
 } from "@/lib/stella/workspace";
 import { cn } from "@/lib/utils";
+import { EASE_HEAVY, SPRING_TACTILE } from "./SignInGate";
 
 const fieldClass =
   "stella-field w-full rounded-xl border border-input bg-background/40 px-3 py-2 text-base text-foreground placeholder:text-muted-foreground sm:text-sm";
@@ -154,6 +156,10 @@ type Props = {
 export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }: Props) {
   const { workspaceToken, workspaceEmail, connectWorkspace, disconnectWorkspace, clearWorkspaceToken } =
     useFirebaseAuth();
+  const prefersReduced = useReducedMotion() ?? false;
+  const reduceMotion =
+    prefersReduced ||
+    (typeof document !== "undefined" && document.documentElement.dataset["motion"] === "reduced");
 
   const [connecting, setConnecting] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
@@ -351,7 +357,12 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
 
   if (!workspaceToken) {
     return (
-      <section className="space-y-4">
+      <motion.section
+        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.42, ease: EASE_HEAVY }}
+        className="space-y-4"
+      >
         <div className="stella-settings-group space-y-4 p-5">
           <div className="space-y-1.5">
             <h4 className="text-sm font-medium text-foreground">Connect Google Workspace</h4>
@@ -363,12 +374,20 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
           </div>
 
           <div className="grid gap-2 sm:grid-cols-2">
-            {APP_META.map((app) => {
+            {APP_META.map((app, i) => {
               const Icon = app.icon;
               return (
-                <div
+                <motion.div
                   key={app.id}
-                  className="flex items-start gap-3 rounded-xl border border-hairline bg-background/30 p-3"
+                  initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{
+                    duration: 0.38,
+                    delay: reduceMotion ? 0 : 0.06 + i * 0.055,
+                    ease: EASE_HEAVY,
+                  }}
+                  {...(!reduceMotion ? { whileHover: { y: -2 } } : {})}
+                  className="flex items-start gap-3 rounded-xl border border-hairline bg-background/30 p-3 transition-colors hover:border-orb/35"
                 >
                   <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-foreground/5 text-orb">
                     <Icon className="size-3.5" aria-hidden />
@@ -379,45 +398,59 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
                       {app.description}
                     </p>
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>
 
-          {authNotice ? (
-            <p
-              className={cn(
-                "rounded-xl border px-3 py-2 text-xs",
-                sessionExpired
-                  ? "border-orb/40 bg-orb/10 text-foreground"
-                  : "border-hairline bg-background/40 text-muted-foreground",
-              )}
-            >
-              {authNotice}
-            </p>
-          ) : null}
+          <AnimatePresence initial={false}>
+            {authNotice ? (
+              <motion.p
+                key="auth-notice"
+                initial={reduceMotion ? false : { opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.24, ease: EASE_HEAVY }}
+                className={cn(
+                  "rounded-xl border px-3 py-2 text-xs",
+                  sessionExpired
+                    ? "border-orb/40 bg-orb/10 text-foreground"
+                    : "border-hairline bg-background/40 text-muted-foreground",
+                )}
+              >
+                {authNotice}
+              </motion.p>
+            ) : null}
+          </AnimatePresence>
 
-          <button
+          <motion.button
             type="button"
             onClick={() => void handleConnect()}
             disabled={connecting}
+            {...(!reduceMotion ? { whileHover: { scale: 1.02 }, whileTap: { scale: 0.97 } } : {})}
+            transition={SPRING_TACTILE}
             className="flex h-10 w-full cursor-pointer items-center justify-center gap-2.5 rounded-full border border-input bg-white px-4 text-sm font-medium text-[#1f1f1f] transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 sm:w-auto"
           >
             <GoogleMark />
             <span>{connecting ? "Connecting…" : "Sign in with Google"}</span>
-          </button>
+          </motion.button>
 
           <p className="text-[11px] leading-relaxed text-muted-foreground">
             Your access token stays only in memory while this tab is open and clears automatically
             when you sign out or refresh.
           </p>
         </div>
-      </section>
+      </motion.section>
     );
   }
 
   return (
-    <div className="space-y-4">
+    <motion.div
+      initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.36, ease: EASE_HEAVY }}
+      className="space-y-4"
+    >
       <section className="space-y-2">
         <div className="stella-settings-group space-y-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -489,22 +522,31 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
               const Icon = app.icon;
               const selected = activeApp === app.id;
               return (
-                <button
+                <motion.button
                   key={app.id}
                   type="button"
                   role="tab"
                   aria-selected={selected}
+                  {...(!reduceMotion ? { whileTap: { scale: 0.94 } } : {})}
                   onClick={() => setActiveApp(app.id)}
                   className={cn(
-                    "flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                    "relative z-10 flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring",
                     selected
-                      ? "border-orb/60 bg-orb/15 text-foreground"
+                      ? "border-orb/60 text-foreground"
                       : "border-hairline text-muted-foreground hover:text-foreground",
                   )}
                 >
+                  {selected ? (
+                    <motion.span
+                      layoutId="connector-subtab-pill"
+                      transition={SPRING_TACTILE}
+                      aria-hidden
+                      className="absolute inset-0 -z-10 rounded-full bg-orb/15"
+                    />
+                  ) : null}
                   <Icon className="size-3.5" aria-hidden />
                   {app.label}
-                </button>
+                </motion.button>
               );
             })}
           </div>
@@ -527,6 +569,14 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
             </div>
           ) : null}
 
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeApp}
+              initial={reduceMotion ? false : { opacity: 0, y: 8, filter: "blur(4px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              exit={{ opacity: 0, y: -5, filter: "blur(3px)" }}
+              transition={{ duration: reduceMotion ? 0.1 : 0.24, ease: EASE_HEAVY }}
+            >
           {activeApp === "gmail" ? (
             <div className="space-y-3">
               <div className="flex flex-wrap gap-2">
@@ -559,59 +609,66 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
                 </Button>
               </div>
 
-              {composeOpen ? (
-                <form
-                  className="space-y-2 rounded-xl border border-hairline bg-background/35 p-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!emailTo.trim() || !emailSubject.trim()) return;
-                    setPending({
-                      kind: "sendEmail",
-                      to: emailTo.trim(),
-                      subject: emailSubject.trim(),
-                      body: emailBody,
-                    });
-                  }}
-                >
-                  <input
-                    type="email"
-                    required
-                    value={emailTo}
-                    onChange={(e) => setEmailTo(e.target.value)}
-                    placeholder="Recipient email"
-                    className={fieldClass}
-                  />
-                  <input
-                    type="text"
-                    required
-                    value={emailSubject}
-                    onChange={(e) => setEmailSubject(e.target.value)}
-                    placeholder="Subject"
-                    className={fieldClass}
-                  />
-                  <textarea
-                    rows={3}
-                    value={emailBody}
-                    onChange={(e) => setEmailBody(e.target.value)}
-                    placeholder="Write your email…"
-                    className={fieldClass}
-                  />
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="stella-btn"
-                      onClick={() => setComposeOpen(false)}
-                    >
-                      Cancel
-                    </Button>
-                    <Button type="submit" size="sm" className="stella-btn">
-                      Review & send
-                    </Button>
-                  </div>
-                </form>
-              ) : null}
+              <AnimatePresence initial={false}>
+                {composeOpen ? (
+                  <motion.form
+                    key="compose-form"
+                    initial={reduceMotion ? false : { opacity: 0, y: -8, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                    transition={{ duration: reduceMotion ? 0.1 : 0.24, ease: EASE_HEAVY }}
+                    className="space-y-2 rounded-xl border border-hairline bg-background/35 p-3"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!emailTo.trim() || !emailSubject.trim()) return;
+                      setPending({
+                        kind: "sendEmail",
+                        to: emailTo.trim(),
+                        subject: emailSubject.trim(),
+                        body: emailBody,
+                      });
+                    }}
+                  >
+                    <input
+                      type="email"
+                      required
+                      value={emailTo}
+                      onChange={(e) => setEmailTo(e.target.value)}
+                      placeholder="Recipient email"
+                      className={fieldClass}
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={emailSubject}
+                      onChange={(e) => setEmailSubject(e.target.value)}
+                      placeholder="Subject"
+                      className={fieldClass}
+                    />
+                    <textarea
+                      rows={3}
+                      value={emailBody}
+                      onChange={(e) => setEmailBody(e.target.value)}
+                      placeholder="Write your email…"
+                      className={fieldClass}
+                    />
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="stella-btn"
+                        onClick={() => setComposeOpen(false)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button type="submit" size="sm" className="stella-btn">
+                        Review & send
+                      </Button>
+                    </div>
+                  </motion.form>
+                ) : null}
+              </AnimatePresence>
 
               {loading ? (
                 <LoadingRows />
@@ -621,16 +678,24 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
                 </p>
               ) : (
                 <ul className="space-y-2">
-                  {emails.map((msg) => (
-                    <li
+                  {emails.map((msg, idx) => (
+                    <motion.li
                       key={msg.id}
-                      className="rounded-xl border border-hairline bg-background/25 p-3"
+                      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.28,
+                        delay: reduceMotion ? 0 : idx * 0.03,
+                        ease: EASE_HEAVY,
+                      }}
+                      className="rounded-xl border border-hairline bg-background/25 p-3 transition-colors hover:border-orb/30"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <p className="truncate text-sm font-medium text-foreground">{msg.subject}</p>
                         {onAskAboutContent ? (
-                          <button
+                          <motion.button
                             type="button"
+                            {...(!reduceMotion ? { whileHover: { x: 1 }, whileTap: { scale: 0.94 } } : {})}
                             onClick={() =>
                               onAskAboutContent(
                                 `Summarize this email from ${msg.from} with subject "${msg.subject}": ${msg.snippet}`,
@@ -639,7 +704,7 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
                             className="shrink-0 cursor-pointer text-[11px] text-orb hover:underline"
                           >
                             Ask Stella
-                          </button>
+                          </motion.button>
                         ) : null}
                       </div>
                       <p className="mt-0.5 truncate text-xs text-muted-foreground">{msg.from}</p>
@@ -648,7 +713,7 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
                           {msg.snippet}
                         </p>
                       ) : null}
-                    </li>
+                    </motion.li>
                   ))}
                 </ul>
               )}
@@ -670,82 +735,89 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
                 </Button>
               </div>
 
-              {eventOpen ? (
-                <form
-                  className="space-y-2 rounded-xl border border-hairline bg-background/35 p-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const s = new Date(eventStart);
-                    const en = new Date(eventEnd);
-                    if (!eventTitle.trim() || Number.isNaN(s.getTime()) || Number.isNaN(en.getTime())) {
-                      return;
-                    }
-                    if (en <= s) {
-                      toast.error("End time must be after the start time.");
-                      return;
-                    }
-                    setPending({
-                      kind: "createEvent",
-                      summary: eventTitle.trim(),
-                      startIso: s.toISOString(),
-                      endIso: en.toISOString(),
-                      location: eventLocation.trim(),
-                    });
-                  }}
-                >
-                  <input
-                    type="text"
-                    required
-                    value={eventTitle}
-                    onChange={(e) => setEventTitle(e.target.value)}
-                    placeholder="Event title"
-                    className={fieldClass}
-                  />
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <label className="space-y-1 text-[11px] text-muted-foreground">
-                      <span>Start</span>
-                      <input
-                        type="datetime-local"
-                        required
-                        value={eventStart}
-                        onChange={(e) => setEventStart(e.target.value)}
-                        className={fieldClass}
-                      />
-                    </label>
-                    <label className="space-y-1 text-[11px] text-muted-foreground">
-                      <span>End</span>
-                      <input
-                        type="datetime-local"
-                        required
-                        value={eventEnd}
-                        onChange={(e) => setEventEnd(e.target.value)}
-                        className={fieldClass}
-                      />
-                    </label>
-                  </div>
-                  <input
-                    type="text"
-                    value={eventLocation}
-                    onChange={(e) => setEventLocation(e.target.value)}
-                    placeholder="Location (optional)"
-                    className={fieldClass}
-                  />
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="stella-btn"
-                      onClick={() => setEventOpen(false)}
-                    >
-                      Cancel
-                    </Button>
-                    <Button type="submit" size="sm" className="stella-btn">
-                      Review & create
-                    </Button>
-                  </div>
-                </form>
-              ) : null}
+              <AnimatePresence initial={false}>
+                {eventOpen ? (
+                  <motion.form
+                    key="event-form"
+                    initial={reduceMotion ? false : { opacity: 0, y: -8, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                    transition={{ duration: reduceMotion ? 0.1 : 0.24, ease: EASE_HEAVY }}
+                    className="space-y-2 rounded-xl border border-hairline bg-background/35 p-3"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const s = new Date(eventStart);
+                      const en = new Date(eventEnd);
+                      if (!eventTitle.trim() || Number.isNaN(s.getTime()) || Number.isNaN(en.getTime())) {
+                        return;
+                      }
+                      if (en <= s) {
+                        toast.error("End time must be after the start time.");
+                        return;
+                      }
+                      setPending({
+                        kind: "createEvent",
+                        summary: eventTitle.trim(),
+                        startIso: s.toISOString(),
+                        endIso: en.toISOString(),
+                        location: eventLocation.trim(),
+                      });
+                    }}
+                  >
+                    <input
+                      type="text"
+                      required
+                      value={eventTitle}
+                      onChange={(e) => setEventTitle(e.target.value)}
+                      placeholder="Event title"
+                      className={fieldClass}
+                    />
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="space-y-1 text-[11px] text-muted-foreground">
+                        <span>Start</span>
+                        <input
+                          type="datetime-local"
+                          required
+                          value={eventStart}
+                          onChange={(e) => setEventStart(e.target.value)}
+                          className={fieldClass}
+                        />
+                      </label>
+                      <label className="space-y-1 text-[11px] text-muted-foreground">
+                        <span>End</span>
+                        <input
+                          type="datetime-local"
+                          required
+                          value={eventEnd}
+                          onChange={(e) => setEventEnd(e.target.value)}
+                          className={fieldClass}
+                        />
+                      </label>
+                    </div>
+                    <input
+                      type="text"
+                      value={eventLocation}
+                      onChange={(e) => setEventLocation(e.target.value)}
+                      placeholder="Location (optional)"
+                      className={fieldClass}
+                    />
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="stella-btn"
+                        onClick={() => setEventOpen(false)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button type="submit" size="sm" className="stella-btn">
+                        Review & create
+                      </Button>
+                    </div>
+                  </motion.form>
+                ) : null}
+              </AnimatePresence>
 
               {loading ? (
                 <LoadingRows />
@@ -755,10 +827,17 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
                 </p>
               ) : (
                 <ul className="space-y-2">
-                  {events.map((ev) => (
-                    <li
+                  {events.map((ev, idx) => (
+                    <motion.li
                       key={ev.id}
-                      className="flex items-start justify-between gap-3 rounded-xl border border-hairline bg-background/25 p-3"
+                      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.28,
+                        delay: reduceMotion ? 0 : idx * 0.03,
+                        ease: EASE_HEAVY,
+                      }}
+                      className="flex items-start justify-between gap-3 rounded-xl border border-hairline bg-background/25 p-3 transition-colors hover:border-orb/30"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-foreground">{ev.summary}</p>
@@ -769,7 +848,8 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
                         {ev.htmlLink ? (
-                          <a
+                          <motion.a
+                            {...(!reduceMotion ? { whileHover: { scale: 1.1 }, whileTap: { scale: 0.9 } } : {})}
                             href={ev.htmlLink}
                             target="_blank"
                             rel="noreferrer"
@@ -777,18 +857,19 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
                             className="grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
                           >
                             <ExternalLink className="size-3.5" aria-hidden />
-                          </a>
+                          </motion.a>
                         ) : null}
-                        <button
+                        <motion.button
                           type="button"
+                          {...(!reduceMotion ? { whileHover: { scale: 1.1 }, whileTap: { scale: 0.88 } } : {})}
                           onClick={() => setPending({ kind: "deleteEvent", event: ev })}
                           aria-label={`Delete ${ev.summary}`}
                           className="grid size-7 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-foreground/5 hover:text-destructive"
                         >
                           <Trash2 className="size-3.5" aria-hidden />
-                        </button>
+                        </motion.button>
                       </div>
-                    </li>
+                    </motion.li>
                   ))}
                 </ul>
               )}
@@ -824,10 +905,17 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
                 </p>
               ) : (
                 <ul className="space-y-2">
-                  {files.map((file) => (
-                    <li
+                  {files.map((file, idx) => (
+                    <motion.li
                       key={file.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-background/25 p-3"
+                      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.28,
+                        delay: reduceMotion ? 0 : idx * 0.03,
+                        ease: EASE_HEAVY,
+                      }}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-background/25 p-3 transition-colors hover:border-orb/30"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-foreground">{file.name}</p>
@@ -850,7 +938,8 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
                           </Button>
                         ) : null}
                         {file.webViewLink ? (
-                          <a
+                          <motion.a
+                            {...(!reduceMotion ? { whileHover: { scale: 1.1 }, whileTap: { scale: 0.9 } } : {})}
                             href={file.webViewLink}
                             target="_blank"
                             rel="noreferrer"
@@ -858,10 +947,10 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
                             className="grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
                           >
                             <ExternalLink className="size-3.5" aria-hidden />
-                          </a>
+                          </motion.a>
                         ) : null}
                       </div>
-                    </li>
+                    </motion.li>
                   ))}
                 </ul>
               )}
@@ -883,59 +972,66 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
                 </Button>
               </div>
 
-              {taskOpen ? (
-                <form
-                  className="space-y-2 rounded-xl border border-hairline bg-background/35 p-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!taskTitle.trim()) return;
-                    const dueIso = taskDue ? new Date(`${taskDue}T00:00:00.000Z`).toISOString() : "";
-                    setPending({
-                      kind: "createTask",
-                      title: taskTitle.trim(),
-                      notes: taskNotes.trim(),
-                      dueIso,
-                    });
-                  }}
-                >
-                  <input
-                    type="text"
-                    required
-                    value={taskTitle}
-                    onChange={(e) => setTaskTitle(e.target.value)}
-                    placeholder="Task title"
-                    className={fieldClass}
-                  />
-                  <input
-                    type="text"
-                    value={taskNotes}
-                    onChange={(e) => setTaskNotes(e.target.value)}
-                    placeholder="Notes (optional)"
-                    className={fieldClass}
-                  />
-                  <input
-                    type="date"
-                    value={taskDue}
-                    onChange={(e) => setTaskDue(e.target.value)}
-                    className={fieldClass}
-                    aria-label="Due date"
-                  />
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="stella-btn"
-                      onClick={() => setTaskOpen(false)}
-                    >
-                      Cancel
-                    </Button>
-                    <Button type="submit" size="sm" className="stella-btn">
-                      Review & add
-                    </Button>
-                  </div>
-                </form>
-              ) : null}
+              <AnimatePresence initial={false}>
+                {taskOpen ? (
+                  <motion.form
+                    key="task-form"
+                    initial={reduceMotion ? false : { opacity: 0, y: -8, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                    transition={{ duration: reduceMotion ? 0.1 : 0.24, ease: EASE_HEAVY }}
+                    className="space-y-2 rounded-xl border border-hairline bg-background/35 p-3"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!taskTitle.trim()) return;
+                      const dueIso = taskDue ? new Date(`${taskDue}T00:00:00.000Z`).toISOString() : "";
+                      setPending({
+                        kind: "createTask",
+                        title: taskTitle.trim(),
+                        notes: taskNotes.trim(),
+                        dueIso,
+                      });
+                    }}
+                  >
+                    <input
+                      type="text"
+                      required
+                      value={taskTitle}
+                      onChange={(e) => setTaskTitle(e.target.value)}
+                      placeholder="Task title"
+                      className={fieldClass}
+                    />
+                    <input
+                      type="text"
+                      value={taskNotes}
+                      onChange={(e) => setTaskNotes(e.target.value)}
+                      placeholder="Notes (optional)"
+                      className={fieldClass}
+                    />
+                    <input
+                      type="date"
+                      value={taskDue}
+                      onChange={(e) => setTaskDue(e.target.value)}
+                      className={fieldClass}
+                      aria-label="Due date"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="stella-btn"
+                        onClick={() => setTaskOpen(false)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button type="submit" size="sm" className="stella-btn">
+                        Review & add
+                      </Button>
+                    </div>
+                  </motion.form>
+                ) : null}
+              </AnimatePresence>
 
               {loading ? (
                 <LoadingRows />
@@ -945,13 +1041,21 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
                 </p>
               ) : (
                 <ul className="space-y-2">
-                  {tasks.map((task) => (
-                    <li
+                  {tasks.map((task, idx) => (
+                    <motion.li
                       key={task.id}
-                      className="flex items-start justify-between gap-2.5 rounded-xl border border-hairline bg-background/25 p-3"
+                      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.28,
+                        delay: reduceMotion ? 0 : idx * 0.03,
+                        ease: EASE_HEAVY,
+                      }}
+                      className="flex items-start justify-between gap-2.5 rounded-xl border border-hairline bg-background/25 p-3 transition-colors hover:border-orb/30"
                     >
-                      <button
+                      <motion.button
                         type="button"
+                        {...(!reduceMotion ? { whileTap: { scale: 0.82 } } : {})}
                         onClick={() =>
                           setPending({ kind: "toggleTask", task, completed: !task.completed })
                         }
@@ -967,7 +1071,7 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
                         ) : (
                           <Circle className="size-4" aria-hidden />
                         )}
-                      </button>
+                      </motion.button>
                       <div className="min-w-0 flex-1">
                         <p
                           className={cn(
@@ -987,20 +1091,23 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
                           </p>
                         ) : null}
                       </div>
-                      <button
+                      <motion.button
                         type="button"
+                        {...(!reduceMotion ? { whileHover: { scale: 1.1 }, whileTap: { scale: 0.88 } } : {})}
                         onClick={() => setPending({ kind: "deleteTask", task })}
                         aria-label={`Delete task ${task.title}`}
                         className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-foreground/5 hover:text-destructive"
                       >
                         <Trash2 className="size-3.5" aria-hidden />
-                      </button>
-                    </li>
+                      </motion.button>
+                    </motion.li>
                   ))}
                 </ul>
               )}
             </div>
           ) : null}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </section>
 
@@ -1048,6 +1155,6 @@ export function ConnectorsTab({ enabled, onToggleConnector, onAskAboutContent }:
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </motion.div>
   );
 }

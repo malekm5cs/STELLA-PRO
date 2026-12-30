@@ -1,5 +1,5 @@
 import { ArrowUp, Mic, Plug, Settings as SettingsIcon } from "lucide-react";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -1465,10 +1465,18 @@ export function Stella({ thread, threads, account, guest = false }: StellaProps)
       ) : null}
 
       {!guest ? (
-        <button
+        <motion.button
           type="button"
+          data-tour="connectors"
           aria-label="Open app connectors"
           title="Google Workspace connectors"
+          {...(!settings.reduceMotion
+            ? {
+                whileHover: { scale: 1.09, y: -1 },
+                whileTap: { scale: 0.92 },
+                transition: { type: "spring", stiffness: 360, damping: 22 },
+              }
+            : {})}
           onClick={() => {
             setSettingsTab("apps");
             setSettingsOpen(true);
@@ -1477,12 +1485,18 @@ export function Stella({ thread, threads, account, guest = false }: StellaProps)
         >
           <Plug className="size-[17px]" aria-hidden />
           {workspaceToken ? (
-            <span
-              aria-hidden
-              className="absolute right-1.5 top-1.5 size-2 rounded-full bg-orb ring-2 ring-background"
-            />
+            <span aria-hidden className="absolute right-1.5 top-1.5 flex size-2 items-center justify-center">
+              {!settings.reduceMotion ? (
+                <motion.span
+                  animate={{ scale: [1, 2.2], opacity: [0.65, 0] }}
+                  transition={{ duration: 2, repeat: Number.POSITIVE_INFINITY, ease: "easeOut" }}
+                  className="absolute inset-0 rounded-full bg-orb"
+                />
+              ) : null}
+              <span className="relative size-2 rounded-full bg-orb ring-2 ring-background" />
+            </span>
           ) : null}
-        </button>
+        </motion.button>
       ) : null}
 
       <button
